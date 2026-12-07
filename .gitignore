@@ -1,0 +1,18 @@
+# secrets & sessions — never commit
+.env
+data/
+# generated output: Avaloq documentation, never commit
+output/
+# python
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# macOS
+.DS_Store
+# Claude Code agent worktrees
+.claude/worktrees/
+
+# A golden query file is written from the documentation: it stays out of the repository.
+golden_queries.yaml

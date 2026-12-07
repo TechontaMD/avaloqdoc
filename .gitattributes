@@ -1,0 +1,2 @@
+# Shell scripts keep Unix line ends on every system: Git Bash cannot run a script saved with CRLF.
+*.sh text eol=lf

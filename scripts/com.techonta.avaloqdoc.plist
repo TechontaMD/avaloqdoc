@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- macOS launchd job: daily at 03:30. Install with:
+       cp scripts/com.techonta.avaloqdoc.plist ~/Library/LaunchAgents/
+       launchctl load ~/Library/LaunchAgents/com.techonta.avaloqdoc.plist
+     Replace every /PATH/TO/AvaloqDocPrcs with the absolute path of this checkout first. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.techonta.avaloqdoc</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/PATH/TO/AvaloqDocPrcs/scripts/run_job.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>30</integer></dict>
+  <!-- SIGTERM makes the crawler finish the page, save and exit. A back-off pause (up to
+       backoff_max_s = 600 s) or a re-login with its session check (~16 min worst case) is not
+       interrupted by the signal, so allow that before launchd's SIGKILL (default 20 s). -->
+  <key>ExitTimeOut</key><integer>1200</integer>
+  <key>StandardOutPath</key>
+  <string>/PATH/TO/AvaloqDocPrcs/data/logs/launchd.out</string>
+  <key>StandardErrorPath</key>
+  <string>/PATH/TO/AvaloqDocPrcs/data/logs/launchd.err</string>
+</dict>
+</plist>

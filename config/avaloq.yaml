@@ -1,0 +1,160 @@
+# Crawl + conversion settings. Paths are relative to the project root.
+site:
+  name: "Avaloq Documentation"
+  description: "Avaloq product documentation (docs.avaloq.com), mirrored for LLM consumption."
+  base_url: "https://docs.avaloq.com"
+  seeds:
+    - "https://docs.avaloq.com/"
+  # Only URLs matching an `allow` regex AND no `deny` regex are crawled.
+  allow:
+    - '^https://docs\.avaloq\.com/'
+  deny:
+    - '\.(pdf|zip|png|jpe?g|gif|svg|ico|css|js|woff2?|ttf|mp4|xml|json|php)(\?|$)'
+    - '/(search|login|logout|feedback|open-audit)(\?|/|$)'   # open-audit is an Angular SPA, not docs
+    - '/accessibility-statement'
+    - '/Data/'                                                 # Flare runtime data (TOC/search JS)
+    - '/cdn-cgi/'                                              # Cloudflare helper URLs
+    - '(?i)^https://docs\.avaloq\.com/+glossary([/?#]|$)'      # duplicate of /abs/Glossary/ (decision D2, 2026-09-30); any letter case
+  max_pages: 40000            # Avaloq Core R63 TOC alone is ~24k topics
+  max_depth: 12
+  fetch_mode: "http"          # http = cookie-authenticated GET (fast, 304-aware); browser = render each page
+  follow_links: false         # TOC only for now (2026-09-25): link-following added ~6.8k non-TOC URLs (~7 h); re-enable after Phase 0, see issue #1
+  drop_query: true            # Flare appends ?TocPath=... to links; same page, drop it
+  delay_seconds: 1.0          # politeness delay between requests (keep >= 1)
+  delay_jitter: 1.0           # plus a random 0..N s so requests are not evenly spaced
+  backoff_initial_s: 30       # first pause after a 429/503/Cloudflare challenge; doubles each time
+  backoff_max_s: 600          # cap for backoff and for Retry-After
+  max_throttle_stops: 5       # consecutive throttle responses before the run stops itself (resumable)
+  max_consecutive_errors: 10  # consecutive network/5xx errors before the run stops itself
+  max_relogins_per_run: 5     # unattended re-logins allowed per run (sessions end unpredictably, seen ~9.5-13 h); the 2nd+ waits backoff_initial_s first
+  max_run_minutes: 0          # wall-clock budget per run; 0 = unlimited (`--max-minutes` overrides)
+  wait_until: "networkidle"   # playwright load state: load | domcontentloaded | networkidle
+  render_wait_ms: 300         # extra settle time for JS-rendered help systems
+  page_timeout_ms: 45000
+  keep_fragment: false        # set true only if the help system routes pages via #fragments
+
+# MadCap Flare HTML5 webhelp roots. Each root's TOC (Data/Tocs/*.js) is parsed for the complete
+# topic list + hierarchy (used as breadcrumbs). A root whose publish stamp (?t=) is unchanged
+# since the last complete crawl is skipped entirely.
+flare:
+  roots:
+    - "https://docs.avaloq.com/abs/ABS_webhelp.htm"      # Avaloq Core (R63 at time of writing)
+    # Not a root any more (2026-09-30): "https://docs.avaloq.com/glossary/Glossary.htm".
+    # Its 1,010 topics are the same glossary as /abs/Glossary/* inside the Core root (984 of
+    # 1,009 bodies identical, the rest are letter index pages), and its TOC has no "Glossary"
+    # level, so each letter became a top-level section. To bring it back, add the
+    # URL here and remove the matching `site.deny` pattern; the raw pages are still in data/.
+  # Optional: only crawl TOC topics whose breadcrumb path (or title) contains one of these names,
+  # e.g. ["Payments", "ABR/S"]. A name with " > " is an exact breadcrumb path, e.g.
+  # "Technology > APIs > AMI Web Services". Empty = everything. `crawl --section NAME` overrides this list.
+  sections: []
+  # TOC sections that are never crawled and never built, matched like `sections`. Pages already
+  # in data/ stay there; `build` leaves them out.
+  #   "PDF Documentation" (2026-09-30): ~1,900 stub pages that only link PDF copies of topics
+  #   the crawl already has.
+  exclude_sections:
+    - "PDF Documentation"
+
+extract:
+  # First selector that yields >= min_content_chars of text wins; largest match is used.
+  # Verified 2026-09-14: Flare topic body is div#mc-main-content; nav/feedback/cookie chrome sit outside it.
+  content_selectors: ["#mc-main-content", "[role=main]", "main", "article", "body"]
+  # Removed everywhere before conversion.
+  strip_selectors:
+    - "script"
+    - "style"
+    - "noscript"
+    - "svg"
+    - "iframe"
+    - "header"
+    - "footer"
+    - "nav"
+    - "[role=navigation]"
+    - ".breadcrumb"
+    - ".breadcrumbs"
+    - ".toc"
+    - "#toc"
+    - ".sidebar"
+    - ".search"
+    - ".feedback"
+    - ".cookie-banner"
+    - "#onetrust-consent-sdk"
+    - ".topic-feedback"
+    - "#vertex"
+    - "ul[id$=-magellan]"
+    # Flare's own icons, all the same transparent.gif (2026-10-01): the expand/collapse
+    # triangle before a drop-down heading (alt "Closed", 833 in the HTML of 202 pages) and
+    # the icon of the "See Also" button (alt "Related Topics Link Icon", 16 pages). Without
+    # this their alt texts stood in the pages and the index, in 22 places glued to the word
+    # after them.
+    - "img.MCDropDown_Image_Icon"
+    - "img.MCHelpControl_Image_Icon"
+  title_selectors: ["#mc-main-content h1", "h1", "title"]
+  # Flare injects breadcrumbs client-side; static HTML has none, so the TOC path is used instead.
+  breadcrumb_selector: ".breadcrumbs a, .breadcrumbs .MCBreadcrumbsSelf"
+  min_content_chars: 50
+
+auth:
+  profile_dir: "data/profile"          # persistent Chromium profile
+  storage_state: "data/storage_state.json"  # exported cookies (Cloudflare session cookie is non-persistent in the profile)
+  login_url: "https://docs.avaloq.com/"
+  # If the browser lands on a URL containing any of these, we are NOT logged in.
+  auth_host_markers:
+    - "cloudflareaccess.com"
+    - "auth.service.avaloq.com"
+    - "/cdn-cgi/access/"          # Cloudflare Access callback on docs.avaloq.com (sets the session cookie, then redirects)
+  keycloak:
+    username_selector: "#username"
+    password_selector: "#password"
+    submit_selector: "#kc-login"
+    otp_selector: "#otp"
+  username_env: "AVALOQ_USERNAME"
+  password_env: "AVALOQ_PASSWORD"
+  totp_secret_env: "AVALOQ_TOTP_SECRET"
+  interactive_timeout_s: 600           # how long `login` waits for you to finish in the browser
+  verify_timeout_s: 30                 # after any login: poll the site through the request channel until it is authenticated
+  browser_channel: ""                  # "" = Playwright's bundled Chromium; "chrome" = installed Google Chrome
+
+paths:
+  raw_dir: "data/raw"
+  state_file: "data/state.json"
+  log_dir: "data/logs"
+
+output:
+  output_dir: "output"
+  pages_dir: "pages"
+  page_ext: ".md"
+  write_full: false     # true = also emit llms-full.txt, every page in one file (~80 MB at full scope; no tool reads it)
+  link_base: ""         # e.g. "https://intranet/avaloq-docs" — empty = relative links in llms.txt
+  skip_crumbs: ["Avaloq Documentation", "Home"]   # dropped before choosing an index section
+  section_depth: 1      # breadcrumb levels used as the H2 section name in llms.txt
+  # Most entries one llms.txt may hold. An index above it is split by breadcrumb level into
+  # <section>/llms.txt files that the parent links to, repeatedly, until each file fits.
+  # 800 keeps every file under 256 KB, the size above which Claude Code's file-read tool
+  # refuses a file (measured 2026-09-30: about 255 bytes and 90 to 105 tokens per entry; the
+  # largest file at 800 is about 200 KB). Lower = smaller files but more levels to walk
+  # through; 200 makes each file readable in one call at the cost of up to six levels.
+  # 0 = never split (one llms.txt). May be changed on site; rerun `build` afterwards.
+  index_max_entries: 800
+
+# Full-text search over the built pages (`avaloqdoc search`). `build` keeps the index file in
+# step with the pages; `avaloqdoc index` does the same from the page files alone.
+search:
+  index_file: "index.sqlite"   # inside output_dir; a plain file name with an extension
+  # FTS5 tokenizer. "porter unicode61 remove_diacritics 2" also matches word forms (loop /
+  # loops / looping); "unicode61 remove_diacritics 2" matches words exactly as written;
+  # "trigram" matches any part of a word (index about 2.3 times larger, concept questions
+  # found less often, query words under three characters match nothing, and a token is three
+  # characters: raise snippet_tokens with it). After changing it, run `avaloqdoc index` (or
+  # `build`): the index is rebuilt with the new tokenizer.
+  tokenizer: "porter unicode61 remove_diacritics 2"
+  # How much a matching word counts in the page title, in the breadcrumb path and in the body.
+  # Applied when a query runs: a change takes effect at once, no rebuild.
+  weights:
+    title: 10.0
+    path: 5.0
+    body: 1.0
+  snippet_tokens: 32    # length of the excerpt shown with each result, in tokens (1 to 64);
+                        # a word is one token, an identifier like avq.aml_prn is three
+                        # (about 200 characters); with the trigram tokenizer 3 characters are one
+  limit: 20             # results per query unless `--limit` is given

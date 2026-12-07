@@ -1,0 +1,9 @@
+# Runtime dependencies (pinned). Install: pip install -r requirements.in
+# After changing, also run: python -m playwright install chromium
+playwright==1.55.0
+beautifulsoup4==4.15.0
+lxml==6.1.0
+markdownify==1.2.2
+PyYAML==6.0.3
+python-dotenv==1.2.3
+# pyotp — only needed if AVALOQ_TOTP_SECRET is used (account has TOTP MFA); not installed by default.

@@ -1,0 +1,12 @@
+# Runtime lock (pip freeze of requirements.in + transitive deps). Dev tools live in requirements-dev.txt.
+beautifulsoup4==4.15.0
+greenlet==3.5.5
+lxml==6.1.0
+markdownify==1.2.2
+playwright==1.55.0
+pyee==13.0.1
+python-dotenv==1.2.3
+PyYAML==6.0.3
+six==1.17.0
+soupsieve==2.9.2
+typing_extensions==4.16.0

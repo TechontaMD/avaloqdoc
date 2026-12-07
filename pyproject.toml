@@ -1,0 +1,21 @@
+[project]
+name = "avaloqdoc"
+version = "0.1.0"
+description = "Scheduled job: download Avaloq documentation (authenticated) and publish it as llms.txt"
+requires-python = ">=3.12"
+# Runtime deps live in requirements.in (pinned) — this is an application, not a library.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ANN", "E501"]
